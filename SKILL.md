@@ -37,7 +37,7 @@ description: 帮助宿主 iOS App 集成 RixEngine Ads SDK（RixEngineAds / AlxA
 
 ## 2. 工作流（按顺序执行）
 
-> 命令约定：下面使用 `.agents/skills/rixengine-ads-ios-integration/scripts/...`（DeepSeek Harness、Codex、反重力 Antigravity 都扫描该目录）。如果 skill 安装在 `.claude/skills`，把前缀替换为 `.claude/skills/rixengine-ads-ios-integration/scripts/...`；如果当前目录就是 skill 目录，或 skill 是通过 WorkBuddy 上传安装的，直接用 `scripts/...`。
+> 命令约定：下面使用 `.agents/skills/rixengine-ads-ios-integration/scripts/...`（DeepSeek Harness、Codex、反重力 Antigravity 的工程级目录）。若本 `SKILL.md` 位于其他目录（如 `.claude/skills/...`、`~/.agents/skills/...`、`~/.gemini/config/skills/...` 或 WorkBuddy 上传包），请将路径前缀替换为本 `SKILL.md` 所在的实际目录；如果当前目录就是 skill 目录，直接用 `scripts/...`。
 
 
 ### Step 1 — 侦察
@@ -48,7 +48,7 @@ python3 .agents/skills/rixengine-ads-ios-integration/scripts/detect_ios_project.
 
 输出会给出：工程/target/scheme、部署目标、现有集成方式、重复集成风险、Info.plist 关键项、已有 `AlxAds` 引用、推荐下一步。把结果摘要给用户，再开始改。
 
-若目录不是 iOS App（例如 Flutter/React Native/Android），停止并说明本 skill 不适用；跨平台工程应在其 iOS 宿主 target 内集成。
+若目录不是 iOS 工程（例如纯 Android），停止并说明本 skill 不适用；若为 Flutter / React Native / Unity 导出工程，需进入其 `ios/` 目录下的宿主 `.xcodeproj` / `.xcworkspace` 执行。
 
 ### Step 2 — 选型
 
@@ -72,14 +72,14 @@ python3 .agents/skills/rixengine-ads-ios-integration/scripts/detect_ios_project.
    - 合并 `SKAdNetworkItems`；`LSApplicationQueriesSchemes` 按需（国内电商/应用跳转）。
    - 聚合 AdMob 时加 `GADApplicationIdentifier`。
    - 可选 `RixEngineHost`；未配置时 SDK 可能回退到 Demo 测试域名。
-   可运行 `python3 .agents/skills/rixengine-ads-ios-integration/scripts/merge_info_plist.py --plist <Info.plist> --write` 幂等合并。
+   可运行 `python3 .agents/skills/rixengine-ads-ios-integration/scripts/merge_info_plist.py --plist <Info.plist> --write` 幂等合并；若 Xcode 16 工程使用 `GENERATE_INFOPLIST_FILE = YES` 且磁盘尚无 `Info.plist`，可加 `--create` 生成并在 Build Settings 中设置 `INFOPLIST_FILE`。
 4. 不要同时保留手动嵌入的 `AlxAds.xcframework` 与 Pod/SPM 依赖。
 
 隐私、ATT、SKAdNetwork 细节：读 `references/privacy.md`。
 
 ### Step 5 — 初始化 SDK
 
-在首帧后主线程初始化；完整模板见 `references/sdk-api.md`：
+在首帧后主线程初始化；完整模板见 `references/sdk-api.md`（若需集中管理凭证与广告位常量，可参考 `assets/RixAdsConfig.swift` 或 `assets/RixAdsConfig.h/.m`）：
 
 ```swift
 import AlxAds

@@ -81,6 +81,8 @@ final class SplashAdController: NSObject, AlxSplashAdDelegate {
 
     func splashAdRenderDidFail(_ ad: AlxSplashAd, didFailWithError error: Error) {
         print("RixAds splash render failed: \(error.localizedDescription)")
+        splashAd = nil
+        fallbackToAppUI()
     }
 
     func splashAdCountdown(_ ad: AlxSplashAd, countdown: Int) {
@@ -176,6 +178,8 @@ final class InterstitialAdController: NSObject, AlxInterstitialAdDelegate {
 
     func interstitialAdRenderFail(_ ad: AlxInterstitialAd, didFailWithError error: Error) {
         print("RixAds interstitial render failed: \(error.localizedDescription)")
+        interstitialAd = nil
+        onClose?()
     }
 }
 ```
@@ -279,6 +283,8 @@ final class RewardedAdController: NSObject, AlxRewardVideoAdDelegate {
 
     func rewardVideoAdPlayFail(_ ad: AlxRewardVideoAd, didFailWithError error: Error) {
         print("RixAds rewarded play failed: \(error.localizedDescription)")
+        rewardedAd = nil
+        onClose?()
     }
 
     func rewardVideoAdClose(_ ad: AlxRewardVideoAd) {
@@ -356,9 +362,15 @@ final class BannerAdViewController: UIViewController, AlxBannerViewAdDelegate {
         bannerView.loadAd(adUnitId: "YOUR_BANNER_UNIT_ID")
     }
 
-    override func viewWillDisappear(_ animated: Bool) {
-        super.viewWillDisappear(animated)
-        // 离开页面停止刷新/释放资源；如果只是临时弹窗，可按产品需要去掉。
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        // 仅在真正离开/关闭页面时销毁；不要在点击广告弹出落地页或 push 子页面时销毁。
+        if isMovingFromParent || isBeingDismissed {
+            bannerView.destroy()
+        }
+    }
+
+    deinit {
         bannerView.destroy()
     }
 
@@ -575,3 +587,63 @@ func interstitialAdImpression(_ ad: AlxInterstitialAd) {
 | 奖励回调发奖 | — | — | ✓ | — | — |
 | 广告标识/来源 | — | — | — | — | ✓ |
 | 重复展示保护 | ✓ | ✓ | ✓ | — | — |
+
+---
+
+## 8. SwiftUI 宿主集成补充
+
+现代 Xcode 16 工程默认使用 SwiftUI 生命周期（`@main struct YourApp: App`）：
+
+- **初始化**：在根视图 `.task` 或 `@UIApplicationDelegateAdaptor` 首帧后异步调用 `AlxSdk.initializeSDK(...)`（用 `AlxSdk.isSDKInit()` 保证幂等）。
+- **获取 `UIWindow` / 顶层 `UIViewController`**（用于开屏、插屏、激励视频展示及 Banner `rootViewController`）：
+
+```swift
+import UIKit
+
+@MainActor
+enum RixWindowHelper {
+    static var keyWindow: UIWindow? {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows }
+            .first { $0.isKeyWindow }
+    }
+
+    static var topViewController: UIViewController? {
+        var vc = keyWindow?.rootViewController
+        while let presented = vc?.presentedViewController {
+            vc = presented
+        }
+        return vc
+    }
+}
+```
+
+- **Banner 封装（`UIViewRepresentable`）**：
+
+```swift
+import SwiftUI
+import AlxAds
+
+struct RixBannerRepresentable: UIViewRepresentable {
+    let adUnitID: String
+
+    func makeUIView(context: Context) -> AlxBannerAdView {
+        let banner = AlxBannerAdView()
+        banner.rootViewController = RixWindowHelper.topViewController
+        banner.refreshInterval = 30
+        banner.loadAd(adUnitId: adUnitID)
+        return banner
+    }
+
+    func updateUIView(_ uiView: AlxBannerAdView, context: Context) {
+        if uiView.rootViewController == nil {
+            uiView.rootViewController = RixWindowHelper.topViewController
+        }
+    }
+
+    static func dismantleUIView(_ uiView: AlxBannerAdView, coordinator: ()) {
+        uiView.destroy()
+    }
+}
+```

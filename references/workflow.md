@@ -95,7 +95,7 @@ python3 .agents/skills/rixengine-ads-ios-integration/scripts/detect_ios_project.
 python3 .agents/skills/rixengine-ads-ios-integration/scripts/merge_info_plist.py --plist <path>/Info.plist --write
 ```
 
-脚本会保留已有值，不覆盖用户配置；`--force` 才覆盖标量。
+脚本会保留已有值，不覆盖用户配置；`--force` 才覆盖标量。如果宿主是 Xcode 16 新建工程且启用了 `GENERATE_INFOPLIST_FILE = YES`（磁盘尚无 `Info.plist`），可加 `--create` 生成部分 `Info.plist`（用于 `SKAdNetworkItems` 等数组键），并在 Target Build Settings 中设置 `INFOPLIST_FILE` 指向该文件。
 
 ## 6. 初始化
 
