@@ -57,7 +57,13 @@ end
 
 project_dir = File.dirname(project_path)
 pbx_path = File.join(project_path, 'project.pbxproj')
-project = Xcodeproj::Project.open(project_path)
+begin
+  project = Xcodeproj::Project.open(project_path)
+rescue StandardError => e
+  warn "error: 打开工程失败（可能是 Xcode 16 新格式需升级 xcodeproj gem）: #{e.message}"
+  warn '请升级 gem: gem install xcodeproj，或按 references/integration-methods.md 第 3.3 节在 Xcode UI 中添加 xcframework。'
+  exit 2
+end
 
 targets = if options[:target]
             project.targets.select { |t| t.name.casecmp(options[:target]).zero? }
@@ -97,32 +103,34 @@ unless project_file
 end
 
 targets.each do |target|
-  next if options[:dry_run]
-
-  linked = target.frameworks_build_phase.files.any? do |bf|
+  linked = project_file && target.frameworks_build_phase.files.any? do |bf|
     bf.respond_to?(:file_ref) && bf.file_ref == project_file
   end
   unless linked
     actions << "[#{target.name}] link in Frameworks"
-    target.frameworks_build_phase.add_file_reference(project_file)
+    target.frameworks_build_phase.add_file_reference(project_file) unless options[:dry_run]
   end
 
   embed_phase = target.copy_files_build_phases.find { |ph| ph.name == 'Embed Frameworks' } ||
                 target.copy_files_build_phases.find { |ph| ph.dst_subfolder_spec.to_s == '10' }
   unless embed_phase
     actions << "[#{target.name}] create Embed Frameworks phase"
-    embed_phase = target.new_copy_files_build_phase('Embed Frameworks')
-    embed_phase.dst_subfolder_spec = '10'
+    unless options[:dry_run]
+      embed_phase = target.new_copy_files_build_phase('Embed Frameworks')
+      embed_phase.dst_subfolder_spec = '10'
+    end
   end
-  embed_phase.dst_subfolder_spec = '10' if embed_phase.respond_to?(:dst_subfolder_spec=)
+  embed_phase.dst_subfolder_spec = '10' if embed_phase && !options[:dry_run] && embed_phase.respond_to?(:dst_subfolder_spec=)
 
-  embed_build_file = embed_phase.files.find do |bf|
+  embed_build_file = embed_phase && project_file && embed_phase.files.find do |bf|
     bf.respond_to?(:file_ref) && bf.file_ref == project_file
   end
   unless embed_build_file
     actions << "[#{target.name}] add to Embed Frameworks (CodeSignOnCopy)"
-    embed_build_file = embed_phase.add_file_reference(project_file)
-    embed_build_file.settings = { 'ATTRIBUTES' => ['CodeSignOnCopy', 'RemoveHeadersOnCopy'] }
+    unless options[:dry_run]
+      embed_build_file = embed_phase.add_file_reference(project_file)
+      embed_build_file.settings = { 'ATTRIBUTES' => ['CodeSignOnCopy', 'RemoveHeadersOnCopy'] }
+    end
   end
 
   next unless options[:objc]
@@ -130,17 +138,17 @@ targets.each do |target|
   target.build_configurations.each do |config|
     current = config.build_settings['OTHER_LDFLAGS']
     if current.nil?
-      config.build_settings['OTHER_LDFLAGS'] = ['$(inherited)', '-ObjC']
       actions << "[#{target.name}/#{config.name}] set OTHER_LDFLAGS = $(inherited) -ObjC"
+      config.build_settings['OTHER_LDFLAGS'] = ['$(inherited)', '-ObjC'] unless options[:dry_run]
     elsif current.is_a?(Array)
       unless current.include?('-ObjC')
-        current << '-ObjC'
         actions << "[#{target.name}/#{config.name}] append -ObjC"
+        current << '-ObjC' unless options[:dry_run]
       end
     else
       unless current.to_s.include?('-ObjC')
-        config.build_settings['OTHER_LDFLAGS'] = "#{current} -ObjC"
         actions << "[#{target.name}/#{config.name}] append -ObjC"
+        config.build_settings['OTHER_LDFLAGS'] = "#{current} -ObjC" unless options[:dry_run]
       end
     end
   end

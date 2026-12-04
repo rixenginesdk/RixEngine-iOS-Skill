@@ -37,7 +37,18 @@ def _merge_dict(dst: dict[str, Any], src: dict[str, Any], force: bool, path: str
             kept += k
         elif isinstance(dst[key], list) and isinstance(value, list):
             existing = dst[key]
+            existing_skad = {
+                item.get("SKAdNetworkIdentifier")
+                for item in existing
+                if isinstance(item, dict) and item.get("SKAdNetworkIdentifier")
+            }
             for item in value:
+                if (
+                    key == "SKAdNetworkItems"
+                    and isinstance(item, dict)
+                    and item.get("SKAdNetworkIdentifier") in existing_skad
+                ):
+                    continue
                 if item not in existing:
                     existing.append(item)
                     added += 1
@@ -70,20 +81,26 @@ def main() -> int:
     parser.add_argument("--skip-skad", action="store_true", help="不合并 SKAdNetworkItems")
     parser.add_argument("--skip-queries", action="store_true", help="不合并 LSApplicationQueriesSchemes")
     parser.add_argument("--force", action="store_true", help="覆盖已存在的标量值")
+    parser.add_argument("--create", action="store_true", help="Info.plist 不存在时新建（适用于 Xcode 16 GENERATE_INFOPLIST_FILE=YES）")
     parser.add_argument("--write", action="store_true", help="写入文件（默认只预览）")
     args = parser.parse_args()
 
     plist_path = Path(args.plist).expanduser().resolve()
     fragment_path = Path(args.fragment).expanduser().resolve()
-    if not plist_path.is_file():
-        print(f"error: 找不到 Info.plist: {plist_path}", file=sys.stderr)
-        return 2
     if not fragment_path.is_file():
         print(f"error: 找不到片段: {fragment_path}", file=sys.stderr)
         return 2
 
+    existed = plist_path.is_file()
+    if not existed and not args.create:
+        print(f"error: 找不到 Info.plist: {plist_path}（若是 Xcode 16 GENERATE_INFOPLIST_FILE=YES 工程，可加 --create 新建）", file=sys.stderr)
+        return 2
+
     try:
-        target, was_binary = _load(plist_path)
+        if existed:
+            target, was_binary = _load(plist_path)
+        else:
+            target, was_binary = {}, False
         with fragment_path.open("rb") as f:
             fragment = plistlib.load(f)
     except Exception as exc:  # noqa: BLE001
@@ -122,14 +139,17 @@ def main() -> int:
         print("dry-run: 未写入（加 --write 保存）")
         return 0
 
-    backup = plist_path.with_name(
-        f"{plist_path.name}.bak-{datetime.now().strftime('%Y%m%d%H%M%S')}"
-    )
-    shutil.copy2(plist_path, backup)
+    if existed:
+        backup = plist_path.with_name(
+            f"{plist_path.name}.bak-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+        )
+        shutil.copy2(plist_path, backup)
+        print(f"backup: {backup}")
+    else:
+        plist_path.parent.mkdir(parents=True, exist_ok=True)
     fmt = plistlib.FMT_BINARY if was_binary else plistlib.FMT_XML
     with plist_path.open("wb") as f:
         plistlib.dump(target, f, fmt=fmt, sort_keys=False)
-    print(f"backup: {backup}")
     print("saved.")
     return 0
 

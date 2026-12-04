@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from _probe import probe
+from _probe import has_min_ios, probe
 
 LEVELS = {"error": 0, "warning": 1, "info": 2}
 
@@ -88,17 +88,14 @@ def run_checks(p, expect: str | None) -> list[Check]:
 
     # Deployment target
     for version in p.deployment_targets:
-        try:
-            if float(version.split(".")[0]) < 15:
-                add(
-                    "error",
-                    "DEPLOYMENT_TARGET",
-                    f"Deployment Target {version} < 15.0。",
-                    "把 App/Extension target 的 iOS Deployment Target 调到 15.0+。",
-                )
-                break
-        except (ValueError, IndexError):
-            continue
+        if not has_min_ios(version):
+            add(
+                "error",
+                "DEPLOYMENT_TARGET",
+                f"Deployment Target {version} < 15.0。",
+                "把 App/Extension target 的 iOS Deployment Target 调到 15.0+。",
+            )
+            break
 
     # Source usage
     if p.integrations:

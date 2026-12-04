@@ -55,7 +55,13 @@ unless File.file?(pbx_path)
   abort "error: 找不到 #{pbx_path}"
 end
 
-project = Xcodeproj::Project.open(project_path)
+begin
+  project = Xcodeproj::Project.open(project_path)
+rescue StandardError => e
+  warn "error: 打开工程失败（可能是 Xcode 16 新格式需升级 xcodeproj gem）: #{e.message}"
+  warn '请升级 gem: gem install xcodeproj，或按 references/integration-methods.md 第 2.3 节在 Xcode UI 中添加 SPM 包。'
+  exit 2
+end
 
 targets = if options[:target]
             project.targets.select { |t| t.name.casecmp(options[:target]).zero? }
