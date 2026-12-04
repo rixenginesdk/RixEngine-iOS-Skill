@@ -37,7 +37,7 @@ description: 帮助宿主 iOS App 集成 RixEngine Ads SDK（RixEngineAds / AlxA
 
 ## 2. 工作流（按顺序执行）
 
-> 命令约定：下面使用 `.agents/skills/rixengine-ads-ios-integration/scripts/...`。如果 skill 安装在 `.claude/skills`，把前缀替换为 `.claude/skills/rixengine-ads-ios-integration/scripts/...`；如果当前目录就是 skill 目录，直接用 `scripts/...`。
+> 命令约定：下面使用 `.agents/skills/rixengine-ads-ios-integration/scripts/...`（DeepSeek Harness、Codex、反重力 Antigravity 都扫描该目录）。如果 skill 安装在 `.claude/skills`，把前缀替换为 `.claude/skills/rixengine-ads-ios-integration/scripts/...`；如果当前目录就是 skill 目录，或 skill 是通过 WorkBuddy 上传安装的，直接用 `scripts/...`。
 
 
 ### Step 1 — 侦察

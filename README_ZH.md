@@ -34,6 +34,8 @@ Skill 是自包含的：Agent 只需要先读 `SKILL.md`，需要细节时再加
 
 ## 安装
 
+Skill 就是一个目录：`SKILL.md` 加 `references/`、`scripts/`、`assets/`。放到你所用 Agent 会扫描的位置即可。
+
 ### DeepSeek Harness（以及其他会扫描 `.agents/skills` 的 Agent）
 
 在宿主 App 根目录执行：
@@ -60,6 +62,63 @@ git clone --depth 1 https://github.com/rixenginesdk/RixEngine_iOS_Skill.git \
   .claude/skills/rixengine-ads-ios-integration
 rm -rf .claude/skills/rixengine-ads-ios-integration/.git
 ```
+
+### Codex
+
+Codex 读取同一套 `SKILL.md` 技能包：它从当前目录逐级向上扫描 `.agents/skills`，直到仓库根目录，另外还会读取用户级的 `~/.agents/skills`。DeepSeek Harness 那一节的克隆命令对 Codex 直接可用。
+
+```bash
+# 工程级（反重力等扫描 .agents 的 Agent 也会读到）
+mkdir -p .agents/skills
+git clone --depth 1 https://github.com/rixenginesdk/RixEngine_iOS_Skill.git \
+  .agents/skills/rixengine-ads-ios-integration
+rm -rf .agents/skills/rixengine-ads-ios-integration/.git
+
+# 或者用户级（所有仓库可用）
+git clone --depth 1 https://github.com/rixenginesdk/RixEngine_iOS_Skill.git \
+  ~/.agents/skills/rixengine-ads-ios-integration
+```
+
+调用时写 `$rixengine-ads-ios-integration`，或打开 `/skills` 在列表中选择。Codex 也会读取 `$CODEX_HOME/skills`（即 `~/.codex/skills`，`$skill-installer` 安装的位置）。想保留文件但停用技能，可在 `~/.codex/config.toml` 加：
+
+```toml
+[[skills.config]]
+name = "rixengine-ads-ios-integration"
+enabled = false
+```
+
+### Google Antigravity（反重力）
+
+反重力用同样的技能格式，也会扫描工作区里的 `.agents/skills`——`.agent/`、`_agents/`、`_agent/` 这几个目录名同样识别，并且会从当前工作目录逐级向上找到仓库根目录。所以 DeepSeek Harness 的克隆方式原样可用。
+
+如果要机器级安装，放进反重力的全局配置目录：
+
+```bash
+mkdir -p ~/.gemini/config/skills
+git clone --depth 1 https://github.com/rixenginesdk/RixEngine_iOS_Skill.git \
+  ~/.gemini/config/skills/rixengine-ads-ios-integration
+rm -rf ~/.gemini/config/skills/rixengine-ads-ios-integration/.git
+```
+
+反重力平时只注入技能的 `name` 和 `description`，真正用到时才读 `SKILL.md`，所以对话里直接点名：“使用 rixengine-ads-ios-integration skill”。同名冲突时，工作区技能优先于全局技能。
+
+### WorkBuddy
+
+WorkBuddy（腾讯）没有公开的 `.agents/skills` 扫描机制：技能要在客户端里从本地技能包安装，因此把仓库 `git clone` 到工程目录对它不起作用。先把仓库打包，再上传：
+
+```bash
+git clone --depth 1 https://github.com/rixenginesdk/RixEngine_iOS_Skill.git \
+  /tmp/rixengine-ads-ios-integration
+rm -rf /tmp/rixengine-ads-ios-integration/.git
+(cd /tmp && zip -r rixengine-ads-ios-integration.zip rixengine-ads-ios-integration)
+```
+
+打开 WorkBuddy 左侧「专家 · 技能 · 连接器」→ 技能 → 添加技能 → 上传技能，选择这个 zip。WorkBuddy 会对第三方技能做安装前检查，装好后进入「已安装」列表，可以随时启用或关闭。如果客户端对包内结构有要求，按上传对话框的提示重新打包，确保 `SKILL.md` 与 `references/`、`scripts/`、`assets/` 同级，位于包内最外层的技能目录里。
+
+依赖它之前，先确认两点：
+
+- WorkBuddy 在它托管的工作空间里执行任务，能否访问你的 Xcode 工程、是否有 `python3` / `ruby` / `xcodebuild`，取决于实际执行的环境。工具链缺失时，它仍能完成代码与配置改动，构建和 `verify_integration.py` 需要你在本机执行。
+- 要上传的是技能包整体，不是单个文件：`SKILL.md`、`references/`、`scripts/`、`assets/` 必须一起打包。
 
 ### 其他 Agent
 
@@ -131,6 +190,8 @@ references 按 **RixEngine Ads SDK 2.3.0** 编写。SDK 版本、包地址或适
 - `references/integration-methods.md`
 - `references/mediation.md`
 - `assets/Info.plist.fragment.plist`
+
+[安装](#安装) 里的路径遵循各 Agent 自己的约定：`.agents/skills` 用于 DeepSeek Harness、Codex、反重力；Codex 另有 `~/.agents/skills` 与 `~/.codex/skills`；反重力全局目录是 `~/.gemini/config/skills`；WorkBuddy 走技能包上传。对应产品改版时需要复核。
 
 ## 相关链接
 

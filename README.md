@@ -34,6 +34,8 @@ The skill is self-contained. An agent only needs `SKILL.md`; it loads files from
 
 ## Install
 
+The skill is a directory: `SKILL.md` plus `references/`, `scripts/`, and `assets/`. Install it wherever your agent looks for skills.
+
 ### DeepSeek Harness (and agents that discover `.agents/skills`)
 
 From the host app root:
@@ -60,6 +62,63 @@ git clone --depth 1 https://github.com/rixenginesdk/RixEngine_iOS_Skill.git \
   .claude/skills/rixengine-ads-ios-integration
 rm -rf .claude/skills/rixengine-ads-ios-integration/.git
 ```
+
+### Codex
+
+Codex reads the same `SKILL.md` package. It scans `.agents/skills` from the current directory up to the repository root and also reads `~/.agents/skills` for every repository, so the DeepSeek Harness clone already works for Codex.
+
+```bash
+# project scope — also picked up by Antigravity and other `.agents` agents
+mkdir -p .agents/skills
+git clone --depth 1 https://github.com/rixenginesdk/RixEngine_iOS_Skill.git \
+  .agents/skills/rixengine-ads-ios-integration
+rm -rf .agents/skills/rixengine-ads-ios-integration/.git
+
+# or user scope — available in every repository
+git clone --depth 1 https://github.com/rixenginesdk/RixEngine_iOS_Skill.git \
+  ~/.agents/skills/rixengine-ads-ios-integration
+```
+
+Invoke it as `$rixengine-ads-ios-integration`, or open `/skills` and pick it from the list. Codex also reads `$CODEX_HOME/skills` (`~/.codex/skills`), where `$skill-installer` puts installed skills. To disable the skill without deleting it, add this to `~/.codex/config.toml`:
+
+```toml
+[[skills.config]]
+name = "rixengine-ads-ios-integration"
+enabled = false
+```
+
+### Google Antigravity (反重力)
+
+Antigravity uses the same skill format and also discovers workspace skills in `.agents/skills`. It accepts `.agent/`, `_agents/`, and `_agent/` as folder names too, and walks up from the workspace folder to the repository root, so the DeepSeek Harness clone works unchanged.
+
+For a machine-wide install, put it in Antigravity's global config instead:
+
+```bash
+mkdir -p ~/.gemini/config/skills
+git clone --depth 1 https://github.com/rixenginesdk/RixEngine_iOS_Skill.git \
+  ~/.gemini/config/skills/rixengine-ads-ios-integration
+rm -rf ~/.gemini/config/skills/rixengine-ads-ios-integration/.git
+```
+
+Antigravity injects only each skill's `name` and `description` until it actually opens the skill, so name it in the prompt: "use the rixengine-ads-ios-integration skill". When two skills share a name, the workspace copy wins over the global one.
+
+### WorkBuddy
+
+WorkBuddy (Tencent) has no documented `.agents/skills` scan: skills are installed from a local package through the app, so a `git clone` into the project is ignored. Package the repository and upload it instead:
+
+```bash
+git clone --depth 1 https://github.com/rixenginesdk/RixEngine_iOS_Skill.git \
+  /tmp/rixengine-ads-ios-integration
+rm -rf /tmp/rixengine-ads-ios-integration/.git
+(cd /tmp && zip -r rixengine-ads-ios-integration.zip rixengine-ads-ios-integration)
+```
+
+In WorkBuddy, open **Skills (技能) → Add skill (添加技能) → Upload skill (上传技能)** and select the zip. WorkBuddy scans third-party skills before installing them, then lists the skill under installed, where you can enable or disable it. If the file picker rejects the package, follow the layout it asks for and keep `SKILL.md` next to `references/`, `scripts/`, and `assets/` inside the package's top-level skill folder.
+
+Two things to know before relying on it:
+
+- WorkBuddy runs the task in a workspace it manages, so reachability of your Xcode project and of `python3` / `ruby` / `xcodebuild` depends on the environment it executes in. If the toolchain is missing, the agent still produces the code and configuration changes and leaves the build and `verify_integration.py` steps for you.
+- Upload the whole package, not a single file: `SKILL.md`, `references/`, `scripts/`, and `assets/` must stay together.
 
 ### Other agents
 
@@ -131,6 +190,8 @@ The references are written against **RixEngine Ads SDK 2.3.0**. When the SDK ver
 - `references/integration-methods.md`
 - `references/mediation.md`
 - `assets/Info.plist.fragment.plist`
+
+The install paths in [Install](#install) follow each agent product's own conventions: `.agents/skills` for DeepSeek Harness, Codex, and Antigravity; `~/.agents/skills` and `~/.codex/skills` for Codex; `~/.gemini/config/skills` for Antigravity; package upload for WorkBuddy. Re-check them when those products change.
 
 ## Related
 
